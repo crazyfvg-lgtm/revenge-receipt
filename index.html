@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revenge Receipt: what did your revenge trades cost?</title>
+<meta name="description" content="Free tool for day traders. Drop in your trades CSV and see what trading after a loss cost you, and where you would be if you had stopped. No sign-up, the file stays on your device.">
+<link rel="canonical" href="https://crazyfvg-lgtm.github.io/revenge-receipt/">
+<style>
+:root{--bg:#f4c430;--ink:#17150f;--paper:#fffdf6;--red:#c2261b;--green:#17713f;--line:#17150f2e;--mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1060px;margin:auto;padding:28px 18px 60px}
+h1{font-size:clamp(34px,6.4vw,68px);line-height:1;letter-spacing:-.035em;margin:0 0 16px;font-weight:850;max-width:13ch;text-wrap:balance}
+h2{font-size:23px;margin:0 0 12px;letter-spacing:-.01em}
+p{margin:0 0 14px;max-width:60ch}
+.top{display:grid;grid-template-columns:1.25fr 1fr;gap:36px;align-items:start}
+button,.file{font:inherit;font-weight:700;border:2px solid var(--ink);border-radius:10px;padding:13px 20px;cursor:pointer;background:transparent;color:inherit;display:inline-block}
+.file,.pri{background:var(--ink);color:#fff}
+button:hover,.file:hover{transform:translateY(-1px)}
+:focus-visible,.file:focus-within{outline:3px solid #1546c9;outline-offset:3px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 12px}
+.drop{border:2px dashed transparent;border-radius:14px}
+.drop.on{border-color:var(--ink);background:#ffffff55}
+small,.note{font-size:14.5px;line-height:1.45}
+.receipt{background:var(--paper);font-family:var(--mono);font-size:15px;padding:26px 22px 34px;position:relative;box-shadow:0 14px 34px #5a430038}
+.receipt:after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:10px;background:linear-gradient(135deg,var(--paper) 50%,transparent 50%) 0 0/14px 10px,linear-gradient(225deg,var(--paper) 50%,transparent 50%) 0 0/14px 10px}
+.receipt h2{font-size:19px;text-align:center;margin:0}
+.receipt .c{text-align:center;font-size:13.5px;margin:2px auto 12px}
+.li{display:flex;justify-content:space-between;gap:14px;padding:5px 0}
+.li b{white-space:nowrap}
+.dash{border-top:2px dashed var(--line);margin:10px 0}
+.big{font-size:21px;font-weight:800}
+.neg{color:var(--red)}.pos{color:var(--green)}
+.card{background:var(--paper);border-radius:14px;padding:22px;margin-top:26px}
+.rules{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rules th{text-align:left;font-size:14px;padding:6px 8px;border-bottom:2px solid var(--ink)}
+.rules td{padding:4px 8px;border-bottom:1px solid var(--line)}
+.rules .n{text-align:right;white-space:nowrap}
+.rules button{border:0;padding:9px 0;text-align:left;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.rules tr.sel{background:#f4c43055}
+svg{width:100%;height:auto;display:block;margin-top:14px}
+.key{display:flex;gap:20px;flex-wrap:wrap;font-size:14.5px;margin-top:8px}.key i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:7px}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{font-size:14.5px;font-weight:600}
+select,input[type=number]{font:inherit;width:100%;padding:9px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;color:inherit;margin-top:4px}
+.err{background:#fff;border-left:5px solid var(--red);padding:12px 14px;border-radius:6px;margin:12px 0}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700}
+[hidden]{display:none!important}
+@media(max-width:760px){.top{grid-template-columns:1fr;gap:26px}.receipt{font-size:14px;padding:22px 15px 30px}.card{padding:18px 14px}.rules .hide{display:none}}
+</style>
+</head>
+<body>
+<main>
+<section class="top">
+<div id="drop" class="drop">
+<h1>What did your revenge trades cost?</h1>
+<p>Add the list of trades from your broker. You get a receipt: what you lost by trading on after a loss, and where you would be if you had stopped.</p>
+<div class="row"><label class="file">Choose trades CSV<input id="file" type="file" accept=".csv,.txt,.tsv,text/csv"></label><button id="demo">Show an example</button></div>
+<p class="note">Free, no sign-up. Your file is read in this browser and is not uploaded anywhere.</p>
+<div id="err" class="err" role="alert" hidden></div>
+<details><summary>What the file needs</summary><p class="note">One line per closed trade, with the time you got in, the time you got out and the profit or loss. Column names can be anything: if the tool can't tell them apart, it asks you. Order lists, with separate buy and sell lines, will not work.</p></details>
+</div>
+<div><div class="receipt" id="rec" aria-live="polite"></div>
+<div class="row" id="share" hidden><button class="pri" id="save">Save as picture</button><label style="align-self:center"><input type="checkbox" id="hide"> Hide amounts</label></div></div>
+</section>
+
+<section class="card" id="map" hidden><h2>Check the columns</h2><div class="map" id="mapin"></div><p class="note" id="mapnote" style="margin-top:12px"></p></section>
+
+<section class="card" id="res" hidden>
+<h2>Same trades, one rule added</h2>
+<table class="rules"><thead><tr><th>Rule (press to see it below)</th><th class="n hide">Trades left</th><th class="n">Result</th><th class="n">Difference</th></tr></thead><tbody id="rules"></tbody></table>
+<div id="chart"></div>
+<div class="key"><span><i style="background:#17150f"></i>What happened</span><span><i style="background:#17713f"></i>With the rule</span></div>
+<p class="note" style="margin-top:16px" id="warn"></p>
+</section>
+<p class="note" style="margin-top:26px">This looks only at trades you already made. It is not a forecast and not financial advice: a rule that would have helped before may not help next month.</p>
+</main>
+<script id="core">
+function splitCSV(t){t=t.replace(/^\uFEFF/,'');const first=(t.split(/\r?\n/).find(l=>l.trim())||'');const cnt=c=>first.split(c).length;const d=['\t',';',','].sort((a,b)=>cnt(b)-cnt(a))[0];
+const out=[];let r=[],v='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}else if(c==='"')q=true;else if(c===d){r.push(v);v=''}else if(c==='\n'){r.push(v);out.push(r);r=[];v=''}else if(c!=='\r')v+=c}
+if(v||r.length){r.push(v);out.push(r)}return out.map(r=>r.map(x=>x.trim())).filter(r=>r.some(x=>x))}
+function num(s){if(s==null)return NaN;s=String(s).replace(/[\u2212\u2013]/g,'-').replace(/[\s\u00a0\u202f'$€£]|USD/g,'');if(!s)return NaN;let neg=false;if(/^-?\(.*\)$/.test(s)){neg=true;s=s.replace(/[()-]/g,'')}
+const c=s.lastIndexOf(','),p=s.lastIndexOf('.');if(c>-1&&p>-1)s=c>p?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(c>-1)s=/^[-+]?\d{1,3}(,\d{3})+$/.test(s)?s.replace(/,/g,''):s.replace(',','.');
+if(!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s))return NaN;const n=parseFloat(s);return neg?-n:n}
+function dayFirst(list){let a=0,b=0,dot=0;for(const s of list){const m=/^(\d{1,2})([\/.\-])(\d{1,2})[\/.\-]\d{2,4}/.exec(s||'');if(m){if(+m[1]>12)a++;if(+m[3]>12)b++;if(m[2]==='.')dot++}}return a?true:b?false:dot?true:null}
+function when(s,df){s=String(s||'').trim();let y,mo,d,m;if(m=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(s)){y=+m[1];mo=+m[2];d=+m[3]}else if(m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/.exec(s)){y=+m[3];if(y<100)y+=2000;mo=df?+m[2]:+m[1];d=df?+m[1]:+m[2]}else return NaN;
+if(mo<1||mo>12||d<1||d>31)return NaN;let h=0,mi=0,se=0;const t=/(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*([ap]m)?/i.exec(s.slice(m[0].length));if(t){h=+t[1];mi=+t[2];se=+(t[3]||0);if(t[4]){h=h%12+(/p/i.test(t[4])?12:0)}}return Date.UTC(y,mo-1,d,h,mi,se)}
+const isTime=s=>/^\d{1,2}:\d{2}/.test(s||'');
+function guess(h){const n=h.map(x=>x.toLowerCase().replace(/[^a-z&]/g,''));const f=(...rs)=>{for(const r of rs){const i=n.findIndex(x=>r.test(x));if(i>-1)return i}return -1};
+return{open:f(/^(entry|open|opened|opening)(date)?(time|timestamp|at)$/,/^boughttimestamp$/,/^(enteredat|entrydate|opendate|timeopen)$/,/^(entry|open)time/,/^open$/),close:f(/^(exit|close|closed|closing)(date)?(time|timestamp|at)$/,/^soldtimestamp$/,/^(exitedat|exitdate|closedate|timeclose)$/,/^(exit|close)time/,/^close$/),
+pnl:f(/^(net|netp&?l|netpnl|netprofit|netprofitloss)$/,/^(p&?l|pnl|profit|profitloss|profit&loss|realizedp&?l|realizedpnl)$/,/^(realized|gross)?(p&l|pnl|profit)/),qty:f(/^(qty|quantity|size|contracts|volume|lots|pairedqty)$/),date:f(/^(date|tradedate|day)$/)}}
+function build(rows,m,df,fee){const T=[];let bad=0;for(const r of rows){const pre=m.date>-1?r[m.date]+' ':'';const g=i=>{if(i<0)return NaN;const s=r[i];return when(isTime(s)?pre+s:s,df)};
+let a=g(m.open),b=g(m.close);const p=num(r[m.pnl]);if(isNaN(a)&&!isNaN(b))a=b;if(isNaN(b))b=a;if(isNaN(a)||isNaN(p)){bad++;continue}if(b<a){if(m.date>-1&&isTime(r[m.close]))b+=864e5;else[a,b]=[b,a]}
+const q=m.qty>-1?Math.abs(num(r[m.qty])):NaN;T.push({a,b,p:p-(fee||0),q,d:Math.floor(a/864e5)})}T.sort((x,y)=>x.a-y.a||x.b-y.b);return{T,bad}}
+const M15=9e5;
+const RULES=[{id:'loss1',t:'Stop for the day after the first loss',ok:(x,k)=>!k.some(y=>y.p<0&&y.b<=x.a)},{id:'loss2',t:'Stop for the day after two losses',ok:(x,k)=>k.filter(y=>y.p<0&&y.b<=x.a).length<2},{id:'wait',t:'Wait 15 minutes after a loss',ok:(x,k)=>!k.some(y=>y.p<0&&y.b<=x.a&&x.a-y.b<M15)},{id:'max3',t:'No more than 3 trades a day',ok:(x,k)=>k.length<3},{id:'max1',t:'One trade a day',ok:(x,k)=>k.length<1}];
+function days(T){const m=new Map;for(const t of T){if(!m.has(t.d))m.set(t.d,[]);m.get(t.d).push(t)}return[...m.values()]}
+const sum=a=>a.reduce((s,x)=>s+x.p,0);
+function run(T,rule){const keep=[];for(const d of days(T)){const k=[];for(const x of d)if(rule.ok(x,k))k.push(x);keep.push(...k)}return keep}
+function leaks(T){const L=[{t:'After the first loss of the day',l:[]},{t:'Within 15 min of a loss',l:[]},{t:'Bigger size after a loss',l:[]},{t:'Trade no. 4 and later',l:[]}];for(const d of days(T))d.forEach((x,i)=>{const ls=d.filter(y=>y!==x&&y.p<0&&y.b<=x.a);if(ls.length){L[0].l.push(x);if(ls.some(y=>x.a-y.b<M15))L[1].l.push(x);const last=ls.reduce((u,v)=>v.b>u.b?v:u);if(x.q>last.q)L[2].l.push(x)}if(i>2)L[3].l.push(x)});return L.map(z=>({t:z.t,n:z.l.length,s:sum(z.l)}))}
+function example(){let s=20261;const R=()=>(s=(s*1103515245+12345)%2147483648)/2147483648;const o=['Entry time,Exit time,Qty,Net P&L'];const f=t=>new Date(t).toISOString().slice(0,19).replace('T',' ');for(let i=0;i<30;i++){const day=Date.UTC(2026,9,5+i);if([0,6].includes(new Date(day).getUTCDay()))continue;let t=day+(9.5*60+R()*40)*6e4,lost=0;const n=2+Math.floor(R()*2);for(let k=0;k<n+lost*2&&k<8;k++){const win=R()<(lost?.27:.54);const q=lost&&R()<.5?2:1;const e=t+(4+R()*35)*6e4;const p=q*(win?55+R()*110:-(50+R()*70));o.push([f(t),f(e),q,p.toFixed(2)].join());if(!win)lost++;t=e+(lost?1+R()*18:15+R()*40)*6e4}}return o.join('\n')}
+</script>
+<script>
+const $=i=>document.getElementById(i);let head=[],rows=[],map={},df=null,fee=0,S=null,sel='loss1',ex=false;
+const usd=v=>(v<-.004?'\u2212':v>.004?'+':'')+'$'+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:0});const cls=v=>v<0?'neg':'pos';const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function fail(t){$('err').textContent=t;$('err').hidden=!t}
+function load(t,isEx){fail('');ex=isEx;fee=0;const a=splitCSV(t);let h=0,best=-1;for(let i=0;i<Math.min(a.length,15);i++){const g=guess(a[i]);const n=['open','close','pnl','qty','date'].filter(k=>g[k]>-1).length;if(n>best){best=n;h=i}}
+if(a.length<2||a[h].length<2){$('map').hidden=$('res').hidden=$('share').hidden=true;blank();return fail('This does not look like a table of trades. Save it as CSV and try again.')}
+head=a[h];rows=a.slice(h+1);map=guess(head);const d=rows.flatMap(r=>[map.date,map.open,map.close].filter(i=>i>-1).map(i=>r[i]));df=dayFirst(d);drawMap(df===null&&d.some(s=>/^\d{1,2}[\/\-]\d/.test(s||'')));calc()}
+function drawMap(amb){const f=[['open','Time in'],['close','Time out'],['pnl','Profit or loss'],['qty','Size (optional)'],['date','Date, if separate']];$('mapin').innerHTML=f.map(([k,t])=>`<label>${t}<select data-k="${k}"><option value="-1">not in file</option>${head.map((h,i)=>`<option value="${i}"${map[k]===i?' selected':''}>${esc(h||'column '+(i+1))}</option>`).join('')}</select></label>`).join('')+`<label>Dates are<select id="df"><option value="0">month first (12/31)</option><option value="1"${df?' selected':''}>day first (31/12)</option></select></label><label>Fee per trade, if not included<input type="number" id="fee" min="0" step="0.1" value="0"></label>`;
+$('mapin').querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{map[e.dataset.k]=+e.value;calc()});$('df').onchange=e=>{df=e.target.value==='1';calc()};$('fee').oninput=e=>{fee=Math.max(0,parseFloat(e.target.value)||0);calc()};$('map').dataset.amb=amb?1:''}
+function calc(){fail('');$('map').hidden=ex;$('res').hidden=$('share').hidden=true;
+if(map.pnl<0||(map.open<0&&map.close<0)){blank();return fail('Tell me which columns hold the time and the profit, in "Check the columns" below.')}
+const{T,bad}=build(rows,map,!!df,fee);if(!T.length){blank();return fail('No trades found with these columns. Check them below.')}
+const noOut=map.open<0||map.close<0;S={T,net:sum(T),L:leaks(T),days:days(T).length};S.R=RULES.map(r=>{const k=run(T,r);return{...r,k,s:sum(k)}});
+$('mapnote').textContent=`${T.length} trades read.`+(bad?` ${bad} lines skipped: no time or no profit in them.`:'')+($('map').dataset.amb?' I could not tell day from month in the dates, please check that setting.':'')+(noOut?' Only one time column, so "after a loss" is judged by order.':'');
+receipt();table();$('res').hidden=$('share').hidden=false;
+$('warn').textContent=(T.length<30?`Only ${T.length} trades: too few to judge a habit. `:'')+'Days are counted by the time you got in, using the clock in your file. A rule skips whole trades and changes nothing else.'}
+function blank(){$('rec').innerHTML='<h2>REVENGE RECEIPT</h2><p class="c">waiting for your trades</p><div class="dash"></div><div class="li"><span>After the first loss of the day</span><b>?</b></div><div class="li"><span>Within 15 min of a loss</span><b>?</b></div><div class="li"><span>Bigger size after a loss</span><b>?</b></div><div class="dash"></div><div class="li big"><span>If you had stopped</span><b>?</b></div>'}
+const dt=t=>new Date(t).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
+function verdict(){const r=S.R[0],d=r.s-S.net;return d>.5?['Trading on after a loss cost you',d]:d<-.5?['Trading on after a loss made you',-d]:['Trading on after a loss changed nothing',0]}
+function receipt(){const r=S.R[0],v=verdict();$('rec').innerHTML=`<h2>REVENGE RECEIPT</h2><p class="c">${ex?'EXAMPLE, made-up trades<br>':''}${dt(S.T[0].a)} to ${dt(S.T.at(-1).a)}<br>${S.T.length} trades, ${S.days} days</p><div class="dash"></div>${S.L.map(l=>`<div class="li"><span>${l.t}<br><small>${l.n} ${l.n===1?'trade':'trades'}</small></span><b class="${cls(l.s)}">${l.n?usd(l.s):'none'}</b></div>`).join('')}<div class="c" style="margin-top:8px">One trade can be in several lines</div><div class="dash"></div><div class="li"><span>Your result</span><b class="${cls(S.net)}">${usd(S.net)}</b></div><div class="li"><span>Stopping after the first loss</span><b class="${cls(r.s)}">${usd(r.s)}</b></div><div class="dash"></div><div class="li big"><span>${v[0]}</span><b>${v[1]?usd(v[1]).slice(1):''}</b></div>`}
+function table(){$('rules').innerHTML=S.R.map(r=>`<tr class="${r.id===sel?'sel':''}"><td><button data-r="${r.id}" aria-pressed="${r.id===sel}">${r.t}</button></td><td class="n hide">${r.k.length} of ${S.T.length}</td><td class="n ${cls(r.s)}">${usd(r.s)}</td><td class="n">${usd(r.s-S.net)}</td></tr>`).join('');$('rules').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel=b.dataset.r;table();$('rules').querySelector(`[data-r=${sel}]`).focus()});chart()}
+function chart(){const K=new Set(S.R.find(r=>r.id===sel).k);let a=0,b=0;const A=[0],B=[0];for(const t of S.T){a+=t.p;if(K.has(t))b+=t.p;A.push(a);B.push(b)}const W=innerWidth<760?420:960,H=W<500?260:320,lo=Math.min(...A,...B),hi=Math.max(...A,...B),g=hi-lo||1,X=i=>8+i/(A.length-1)*(W-16),Y=v=>26+(hi-v)/g*(H-52);const P=z=>z.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+$('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running result: what happened ${usd(a)}, with the rule ${usd(b)}"><path d="M8 ${Y(0)}H${W-8}" stroke="#17150f" stroke-opacity=".3" stroke-dasharray="3 5"/><path d="${P(A)}" fill="none" stroke="#17150f" stroke-width="2.5"/><path d="${P(B)}" fill="none" stroke="#17713f" stroke-width="3.5"/><g font-size="${W<500?17:14}" fill="#17150f"><text x="8" y="16">${usd(hi)}</text><text x="8" y="${H-6}">${usd(lo)}</text></g></svg>`}
+$('save').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d'),F=(s,w=400)=>x.font=`${w} ${s}px Consolas,Menlo,monospace`,hid=$('hide').checked,v=verdict(),col=n=>n<0?'#c2261b':'#17713f';x.fillStyle='#f4c430';x.fillRect(0,0,1080,1350);x.fillStyle='#fffdf6';x.fillRect(110,80,860,1130);x.beginPath();for(let i=0;i<43;i++){x.moveTo(110+i*20,1210);x.lineTo(120+i*20,1226);x.lineTo(130+i*20,1210)}x.fill();
+const line=(l,r,y,k,s=32,w=400)=>{x.textAlign='left';x.fillStyle='#17150f';F(s,w);x.fillText(l,160,y);x.textAlign='right';x.fillStyle=k;F(s,700);x.fillText(r,920,y)},dash=y=>{x.strokeStyle='#17150f66';x.setLineDash([12,9]);x.lineWidth=3;x.beginPath();x.moveTo(160,y);x.lineTo(920,y);x.stroke()};
+x.fillStyle='#17150f';x.textAlign='center';F(54,700);x.fillText('REVENGE RECEIPT',540,170);F(27);if(ex)x.fillText('EXAMPLE, made-up trades',540,212);x.fillText(`${dt(S.T[0].a)} to ${dt(S.T.at(-1).a)}`,540,250);x.fillText(`${S.T.length} trades, ${S.days} days`,540,288);dash(325);
+S.L.forEach((l,i)=>line(l.t,hid?l.n+(l.n===1?' trade':' trades'):l.n?usd(l.s):'none',395+i*70,hid?'#17150f':col(l.s),30));dash(655);const r=S.R[0];if(!hid){line('Your result',usd(S.net),720,col(S.net));line('Stopping after a loss',usd(r.s),782,col(r.s));dash(830)}
+x.fillStyle='#17150f';x.textAlign='center';F(33,700);x.fillText(v[0],540,900);const pc=S.T.length?Math.round(S.L[0].n/S.T.length*100):0;F(112,700);x.fillStyle=S.R[0].s>=S.net?'#c2261b':'#17713f';x.fillText(hid?pc+'%':'$'+Math.round(v[1]).toLocaleString('en-US'),540,1030);x.fillStyle='#17150f';F(27);if(hid)x.fillText('of my trades came after a loss',540,1080);x.fillText('Past trades only. Not a forecast.',540,1160);F(28,700);x.fillText('crazyfvg-lgtm.github.io/revenge-receipt',540,1295);
+if(hid){x.fillStyle='#fffdf6';x.fillRect(130,860,820,60)}
+const a=document.createElement('a');a.download='revenge-receipt.png';a.href=c.toDataURL('image/png');window.__png=a.href;a.click()};
+const read=f=>{if(!f)return;if(f.size>2e7)return fail('This file is too big. Export a shorter period.');f.text().then(t=>load(t,false)).catch(()=>fail('Could not read this file.'))};
+$('file').onchange=e=>{read(e.target.files[0]);e.target.value=''};$('demo').onclick=()=>load(example(),true);
+const D=document;D.addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('on')});D.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').classList.remove('on')});D.addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('on');read(e.dataTransfer.files[0])});
+blank();if(location.hash==='#example')load(example(),true);
+</script>
+</body>
+</html>
