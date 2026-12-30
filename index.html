@@ -6,6 +6,12 @@
 <title>Revenge Receipt: what did your revenge trades cost?</title>
 <meta name="description" content="Free tool for day traders. Drop in your trades CSV and see what trading after a loss cost you, and where you would be if you had stopped. No sign-up, the file stays on your device.">
 <link rel="canonical" href="https://crazyfvg-lgtm.github.io/revenge-receipt/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="What did your revenge trades cost?">
+<meta property="og:description" content="Free. Add your trades CSV and get a receipt. No sign-up, the file stays on your device.">
+<meta property="og:url" content="https://crazyfvg-lgtm.github.io/revenge-receipt/">
+<meta property="og:image" content="https://crazyfvg-lgtm.github.io/revenge-receipt/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{--bg:#f4c430;--ink:#17150f;--paper:#fffdf6;--red:#c2261b;--green:#17713f;--line:#17150f2e;--mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace}
 *{box-sizing:border-box}
@@ -47,6 +53,7 @@ label{font-size:14.5px;font-weight:600}
 select,input[type=number]{font:inherit;width:100%;padding:9px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;color:inherit;margin-top:4px}
 .err{background:#fff;border-left:5px solid var(--red);padding:12px 14px;border-radius:6px;margin:12px 0}
 details{margin-top:12px}summary{cursor:pointer;font-weight:700}
+.fb fieldset{border:0;padding:0;margin:18px 0 0}.fb legend,.fb .q{font-weight:700;font-size:16px;padding:0;margin-bottom:8px;display:block}.fb .o{display:flex;flex-wrap:wrap;gap:10px}.fb .o label{display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 16px;border:1.5px solid var(--ink);border-radius:10px;font-size:16px;cursor:pointer}.fb .o input{width:18px;height:18px;margin:0;accent-color:var(--ink)}.fb .o label:has(:checked){background:#f4c43066}.fb textarea,.fb input[type=text]{font:inherit;width:100%;border:1.5px solid var(--ink);border-radius:8px;padding:10px;background:#fff;color:inherit}.fb .t{display:block;margin-top:18px}.fb .pri{margin:18px 0 10px}
 [hidden]{display:none!important}
 @media(max-width:760px){.top{grid-template-columns:1fr;gap:26px}.receipt{font-size:14px;padding:22px 15px 30px}.card{padding:18px 14px}.rules .hide{display:none}}
 </style>
@@ -75,6 +82,23 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:700}
 <div class="key"><span><i style="background:#17150f"></i>What happened</span><span><i style="background:#17713f"></i>With the rule</span></div>
 <p class="note" style="margin-top:16px" id="warn"></p>
 </section>
+<section class="card" id="weeks" hidden>
+<h2>Is the habit getting better?</h2>
+<table class="rules"><thead><tr><th>Week from</th><th class="n hide">Trades</th><th class="n">After a loss</th><th class="n">Made or lost on those</th></tr></thead><tbody id="wk"></tbody></table>
+<p class="note" style="margin-top:14px">Come back with a new file next week and compare. Nothing is saved here.</p>
+</section>
+<form class="card fb" id="fb" novalidate hidden>
+<h2>Did it read your file right?</h2>
+<p class="note">I trade too and made this for my own bad habit. “No” helps me as much as “yes”.</p>
+<fieldset><legend>Was the receipt right?</legend><div class="o"><label><input type="radio" name="use" value="Yes">Yes</label><label><input type="radio" name="use" value="Partly">Partly</label><label><input type="radio" name="use" value="No">No</label></div></fieldset>
+<label class="t"><span class="q">Which broker or platform is the file from?</span><input type="text" name="broker" maxlength="80" autocomplete="off"></label>
+<fieldset><legend>If it checked your trades every week and told you when the habit is back, would you pay $9 a month?</legend><div class="o"><label><input type="radio" name="pay" value="Yes">Yes</label><label><input type="radio" name="pay" value="Maybe">Maybe</label><label><input type="radio" name="pay" value="No">No</label></div></fieldset>
+<p class="note" style="margin-top:8px">That version does not exist yet. I build it only if people want it.</p>
+<label class="t"><span class="q">What should I change?</span><textarea name="change" rows="3" maxlength="600"></textarea></label>
+<label class="t"><span class="q">Email, if you want a reply (optional)</span><input type="text" name="contact" maxlength="120" autocomplete="off"></label>
+<button class="pri" type="submit">Review and send</button><p class="note" id="fberr" role="alert"></p>
+<p class="note">Opens a Google Form with your answers filled in. Press Submit there. Your trades are not included.</p>
+</form>
 <p class="note" style="margin-top:26px">This looks only at trades you already made. It is not a forecast and not financial advice: a rule that would have helped before may not help next month.</p>
 </main>
 <script id="core">
@@ -90,34 +114,38 @@ if(mo<1||mo>12||d<1||d>31)return NaN;let h=0,mi=0,se=0;const t=/(\d{1,2}):(\d{2}
 const isTime=s=>/^\d{1,2}:\d{2}/.test(s||'');
 function guess(h){const n=h.map(x=>x.toLowerCase().replace(/[^a-z&]/g,''));const f=(...rs)=>{for(const r of rs){const i=n.findIndex(x=>r.test(x));if(i>-1)return i}return -1};
 return{open:f(/^(entry|open|opened|opening)(date)?(time|timestamp|at)$/,/^boughttimestamp$/,/^(enteredat|entrydate|opendate|timeopen)$/,/^(entry|open)time/,/^(open|opened|opentimeutc|timein)$/),close:f(/^(exit|close|closed|closing)(date)?(time|timestamp|at)$/,/^soldtimestamp$/,/^(exitedat|exitdate|closedate|timeclose)$/,/^(exit|close)time/,/^(close|closed|closetimeutc|timeout)$/),
-pnl:f(/^(net|netp&?l|netpnl|netprofit|netprofitloss)$/,/^(p&?l|pnl|profit|profitloss|profit&loss|realizedp&?l|realizedpnl)$/,/^(realized|gross)?(p&l|pnl|profit)/,/^(realized|result|gainloss)$/),qty:f(/^(qty|quantity|size|contracts|volume|lots|pairedqty)$/),date:f(/^(date|tradedate|day)$/),sym:f(/^(symbol|instrument|contract|contractname|ticker|market|item)$/)}}
+pnl:f(/^(net|netp&?l|netpnl|netprofit|netprofitloss)$/,/^(p&?l|pnl|profit|profitloss|profit&loss|realizedp&?l|realizedpnl)$/,/^(realized|gross)?(p&l|pnl|profit)/,/^(realized|result|gainloss)$/),qty:f(/^(qty|quantity|size|contracts|volume|lots|pairedqty)$/),date:f(/^(date|tradedate|day)$/),sym:f(/^(symbol|instrument|contract|contractname|ticker|market|item)$/),fees:f(/^(fees?|commissions?|comm|totalfees|feesandcommissions|commissionsandfees)$/)}}
 function build(rows,m,df,fee){const T=[];let bad=0;for(const r of rows){const pre=m.date>-1?r[m.date]+' ':'';const g=i=>{if(i<0)return NaN;const s=r[i];return when(isTime(s)?pre+s:s,df)};
-let a=g(m.open),b=g(m.close);const p=num(r[m.pnl]);if(isNaN(a)&&!isNaN(b))a=b;if(isNaN(b))b=a;if(isNaN(a)||isNaN(p)){bad++;continue}if(b<a){if(m.date>-1&&isTime(r[m.close]))b+=864e5;else[a,b]=[b,a]}
+let a=g(m.open),b=g(m.close);let p=num(r[m.pnl]);if(m.fees>-1)p-=Math.abs(num(r[m.fees]))||0;if(isNaN(a)&&!isNaN(b))a=b;if(isNaN(b))b=a;if(isNaN(a)||isNaN(p)){bad++;continue}if(b<a){if(m.date>-1&&isTime(r[m.close]))b+=864e5;else[a,b]=[b,a]}
 const q=m.qty>-1?Math.abs(num(r[m.qty])):NaN;T.push({a,b,p:p-(fee||0),q,d:Math.floor(a/864e5),s:m.sym>-1?r[m.sym]:''})}T.sort((x,y)=>x.a-y.a||x.b-y.b);if(m.open<0||m.close<0)return{T,bad,joined:0};const by=new Map,U=[];for(const t of T){const k=t.a+'|'+t.s,u=by.get(k);if(u){u.p+=t.p+(fee||0);u.q+=t.q;u.b=Math.max(u.b,t.b)}else{by.set(k,t);U.push(t)}}return{T:U,bad,joined:T.length-U.length}}
 const isFills=h=>{const n=h.map(x=>x.toLowerCase().replace(/[^a-z]/g,''));return n.some(x=>/^(bs|side|buysell|action)$/.test(x))&&n.some(x=>/^(price|avgprice|avgfillprice|fillprice|filledqty|filltime)$/.test(x))};
 const M15=9e5;
 const RULES=[{id:'loss1',t:'Stop for the day after the first loss',ok:(x,k)=>!k.some(y=>y.p<0&&y.b<=x.a)},{id:'loss2',t:'Stop for the day after two losses',ok:(x,k)=>k.filter(y=>y.p<0&&y.b<=x.a).length<2},{id:'wait',t:'Wait 15 minutes after a loss',ok:(x,k)=>!k.some(y=>y.p<0&&y.b<=x.a&&x.a-y.b<M15)},{id:'max3',t:'No more than 3 trades a day',ok:(x,k)=>k.length<3},{id:'max1',t:'One trade a day',ok:(x,k)=>k.length<1}];
 function days(T){const m=new Map;for(const t of T){if(!m.has(t.d))m.set(t.d,[]);m.get(t.d).push(t)}return[...m.values()]}
+function weeks(T){const after=new Set(leaksOf(T)),m=new Map;for(const t of T){const k=t.d-(t.d+3)%7;if(!m.has(k))m.set(k,{k,n:0,l:0,s:0});const w=m.get(k);w.n++;if(after.has(t)){w.l++;w.s+=t.p}}return[...m.values()].sort((a,b)=>a.k-b.k)}
+function leaksOf(T){return days(T).flatMap(d=>d.filter(x=>d.some(y=>y!==x&&y.p<0&&y.b<=x.a)))}
 const sum=a=>a.reduce((s,x)=>s+x.p,0);
 function run(T,rule){const keep=[];for(const d of days(T)){const k=[];for(const x of d)if(rule.ok(x,k))k.push(x);keep.push(...k)}return keep}
 function leaks(T){const L=[{t:'After the first loss of the day',l:[]},{t:'Within 15 min of a loss',l:[]},{t:'Bigger size after a loss',l:[]},{t:'Trade no. 4 and later',l:[]}];for(const d of days(T))d.forEach((x,i)=>{const ls=d.filter(y=>y!==x&&y.p<0&&y.b<=x.a);if(ls.length){L[0].l.push(x);if(ls.some(y=>x.a-y.b<M15))L[1].l.push(x);const last=ls.reduce((u,v)=>v.b>u.b?v:u);if(x.q>last.q)L[2].l.push(x)}if(i>2)L[3].l.push(x)});return L.map(z=>({t:z.t,n:z.l.length,s:sum(z.l)}))}
 function example(){let s=20261;const R=()=>(s=(s*1103515245+12345)%2147483648)/2147483648;const o=['Entry time,Exit time,Qty,Net P&L'];const f=t=>new Date(t).toISOString().slice(0,19).replace('T',' ');for(let i=0;i<30;i++){const day=Date.UTC(2026,9,5+i);if([0,6].includes(new Date(day).getUTCDay()))continue;let t=day+(9.5*60+R()*40)*6e4,lost=0;const n=2+Math.floor(R()*2);for(let k=0;k<n+lost*2&&k<8;k++){const win=R()<(lost?.27:.54);const q=lost&&R()<.5?2:1;const e=t+(4+R()*35)*6e4;const p=q*(win?55+R()*110:-(50+R()*70));o.push([f(t),f(e),q,p.toFixed(2)].join());if(!win)lost++;t=e+(lost?1+R()*18:15+R()*40)*6e4}}return o.join('\n')}
 </script>
 <script>
-const $=i=>document.getElementById(i);let head=[],rows=[],map={},df=null,fee=0,S=null,sel='loss1',ex=false;
+// Google Form for feedback: while url is empty, visitors do not see the block.
+const FORM={url:'https://docs.google.com/forms/d/e/1FAIpQLSdZkonZyYldIPdcBfXFJNzxuBvtTMMA-3GimutUvQH6eBmmyg/viewform',f:{use:1490227036,broker:1704760699,pay:1751700513,change:799989588,contact:614587311}};
+const $=i=>document.getElementById(i);let head=[],rows=[],map={},df=null,fee=0,S=null,sel='loss1',ex=false,feeCol=-1;
 const usd=v=>(v<-.004?'\u2212':v>.004?'+':'')+'$'+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:0});const cls=v=>v<0?'neg':'pos';const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function fail(t){$('err').textContent=t;$('err').hidden=!t}
 function load(t,isEx){fail('');ex=isEx;fee=0;const a=splitCSV(t);let h=0,best=-1;for(let i=0;i<Math.min(a.length,15);i++){const g=guess(a[i]);const n=['open','close','pnl','qty','date'].filter(k=>g[k]>-1).length;if(n>best){best=n;h=i}}
-if(a.length<2||a[h].length<2){$('map').hidden=$('res').hidden=$('share').hidden=true;blank();return fail('This does not look like a table of trades. Save it as CSV and try again.')}
-head=a[h];rows=a.slice(h+1);map=guess(head);const d=rows.flatMap(r=>[map.date,map.open,map.close].filter(i=>i>-1).map(i=>r[i]));df=dayFirst(d);drawMap(df===null&&d.some(s=>/^\d{1,2}[\/\-]\d/.test(s||'')));calc()}
-function drawMap(amb){const f=[['open','Time in'],['close','Time out'],['pnl','Profit or loss'],['qty','Size (optional)'],['date','Date, if separate']];$('mapin').innerHTML=f.map(([k,t])=>`<label>${t}<select data-k="${k}"><option value="-1">not in file</option>${head.map((h,i)=>`<option value="${i}"${map[k]===i?' selected':''}>${esc(h||'column '+(i+1))}</option>`).join('')}</select></label>`).join('')+`<label>Dates are<select id="df"><option value="0">month first (12/31)</option><option value="1"${df?' selected':''}>day first (31/12)</option></select></label><label>Fee per trade, if not included<input type="number" id="fee" min="0" step="0.1" value="0"></label>`;
+if(a.length<2||a[h].length<2){$('map').hidden=$('res').hidden=$('share').hidden=$('weeks').hidden=$('fb').hidden=true;blank();return fail('This does not look like a table of trades. Save it as CSV and try again.')}
+head=a[h];rows=a.slice(h+1);map=guess(head);feeCol=map.fees;map.fees=-1;const d=rows.flatMap(r=>[map.date,map.open,map.close].filter(i=>i>-1).map(i=>r[i]));df=dayFirst(d);drawMap(df===null&&d.some(s=>/^\d{1,2}[\/\-]\d/.test(s||'')));calc()}
+function drawMap(amb){const f=[['open','Time in'],['close','Time out'],['pnl','Profit or loss'],['qty','Size (optional)'],['date','Date, if separate'],['fees','Fees, if profit is before fees']];$('mapin').innerHTML=f.map(([k,t])=>`<label>${t}<select data-k="${k}"><option value="-1">not in file</option>${head.map((h,i)=>`<option value="${i}"${map[k]===i?' selected':''}>${esc(h||'column '+(i+1))}</option>`).join('')}</select></label>`).join('')+`<label>Dates are<select id="df"><option value="0">month first (12/31)</option><option value="1"${df?' selected':''}>day first (31/12)</option></select></label><label>Fee per trade, if not included<input type="number" id="fee" min="0" step="0.1" value="0"></label>`;
 $('mapin').querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{map[e.dataset.k]=+e.value;calc()});$('df').onchange=e=>{df=e.target.value==='1';calc()};$('fee').oninput=e=>{fee=Math.max(0,parseFloat(e.target.value)||0);calc()};$('map').dataset.amb=amb?1:''}
-function calc(){fail('');$('map').hidden=ex;$('res').hidden=$('share').hidden=true;
+function calc(){fail('');$('map').hidden=ex;$('res').hidden=$('share').hidden=$('weeks').hidden=$('fb').hidden=true;
 if(map.pnl<0||(map.open<0&&map.close<0)){blank();return fail(map.pnl<0&&isFills(head)?'This looks like a list of orders or fills: it has no profit per trade. Export the report of closed trades instead (in Tradovate it is Performance, in NinjaTrader it is Trade Performance, Trades).':'Tell me which columns hold the time and the profit, in "Check the columns" below.')}
 const{T,bad,joined}=build(rows,map,!!df,fee);if(!T.length){blank();return fail('No trades found with these columns. Check them below.')}
 const noOut=map.open<0||map.close<0;S={T,net:sum(T),L:leaks(T),days:days(T).length};S.R=RULES.map(r=>{const k=run(T,r);return{...r,k,s:sum(k)}});
-$('mapnote').textContent=`${T.length} trades read.`+(joined?` ${joined} partial fills were joined with the trade they belong to (same entry time).`:'')+(bad?` ${bad} lines skipped: no time or no profit in them.`:'')+($('map').dataset.amb?' I could not tell day from month in the dates, please check that setting.':'')+(noOut?' Only one time column, so "after a loss" is judged by order.':'');
-receipt();table();$('res').hidden=$('share').hidden=false;
+$('mapnote').textContent=`${T.length} trades read.`+(joined?` ${joined} partial fills were joined with the trade they belong to (same entry time).`:'')+(bad?` ${bad} lines skipped: no time or no profit in them.`:'')+($('map').dataset.amb?' I could not tell day from month in the dates, please check that setting.':'')+(feeCol>-1&&map.fees<0?` Your file has a "${head[feeCol]}" column. If the profit is before fees, pick it above.`:'')+(noOut?' Only one time column, so "after a loss" is judged by order.':'');
+receipt();table();$('res').hidden=$('share').hidden=false;const W=weeks(T);$('weeks').hidden=W.length<2;$('wk').innerHTML=W.map(w=>`<tr><td style="padding:9px 8px;white-space:nowrap">${dt(w.k*864e5).replace(/, \d+$/,"")}</td><td class="n hide">${w.n}</td><td class="n">${w.l}</td><td class="n ${cls(w.s)}">${w.l?usd(w.s):'none'}</td></tr>`).join('');$('fb').hidden=ex||!(FORM.url||location.hash==='#feedback-preview');
 $('warn').textContent=(T.length<30?`Only ${T.length} trades: too few to judge a habit. `:'')+'Days are counted by the time you got in, using the clock in your file. A rule skips whole trades and changes nothing else.'}
 function blank(){$('rec').innerHTML='<h2>REVENGE RECEIPT</h2><p class="c">waiting for your trades</p><div class="dash"></div><div class="li"><span>After the first loss of the day</span><b>?</b></div><div class="li"><span>Within 15 min of a loss</span><b>?</b></div><div class="li"><span>Bigger size after a loss</span><b>?</b></div><div class="dash"></div><div class="li big"><span>If you had stopped</span><b>?</b></div>'}
 const dt=t=>new Date(t).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
@@ -136,6 +164,7 @@ const a=document.createElement('a');a.download='revenge-receipt.png';a.href=c.to
 const read=f=>{if(!f)return;if(f.size>2e7)return fail('This file is too big. Export a shorter period.');f.text().then(t=>load(t,false)).catch(()=>fail('Could not read this file.'))};
 $('file').onchange=e=>{read(e.target.files[0]);e.target.value=''};$('demo').onclick=()=>load(example(),true);
 const D=document;D.addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('on')});D.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').classList.remove('on')});D.addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('on');read(e.dataTransfer.files[0])});
+$('fb').onsubmit=e=>{e.preventDefault();const d=new FormData($('fb')),q=new URLSearchParams({usp:'pp_url'});let n=0;for(const k in FORM.f){const v=(d.get(k)||'').trim();if(v){n++;q.set('entry.'+FORM.f[k],v)}}if(!n){$('fberr').textContent='Answer at least one question.';return}$('fberr').textContent='';if(!FORM.url){$('fberr').textContent='Draft: the form is not connected yet.';return}window.open(FORM.url+'?'+q,'_blank','noopener')};
 blank();if(location.hash==='#example')load(example(),true);
 </script>
 </body>
